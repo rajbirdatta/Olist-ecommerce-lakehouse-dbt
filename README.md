@@ -19,12 +19,12 @@ DuckDB & PostgreSQL (schema: gold)         (Star schema dims/facts + seller & co
 
 ## Tech Stack
 
-* **Object Storage:** MinIO (S3-compatible storage hosting Bronze & Silver Delta Lake tables)
+* **Object Storage:** MinIO 
 * **Distributed Compute & Storage Format:** Apache Spark 3.5.3 + Delta Lake 3.3.0
-* **Analytical Transformation & Data Testing:** dbt-core 1.8 + DuckDB (`delta` & `httpfs` extensions)
-* **BI Serving Warehouse:** PostgreSQL 16 (`gold` schema)
+* **Analytical Transformation & Data Testing:** dbt-core 1.8 + DuckDB 
+* **BI Serving Warehouse:** PostgreSQL 16 
 * **Quality Assurance:** dbt schema tests (24 checks) + Pytest automated Lakehouse validation suite
-* **Infrastructure:** Docker Compose (memory-tuned to run comfortably within 12 GB host RAM)
+* **Infrastructure:** Docker Compose 
 
 ## Repository Structure
 
