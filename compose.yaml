@@ -1,0 +1,138 @@
+name: olist-lakehouse
+
+services:
+  # 1. S3-Compatible Object Storage (Bronze / Silver / Gold Delta Lake)
+  minio:
+    image: bitnamilegacy/minio:latest
+    container_name: olist-minio
+    env_file: .env
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD}
+      - MINIO_DEFAULT_BUCKETS=${MINIO_BUCKET}:public
+    ports:
+      - "9000:9000"   # S3 API
+      - "9001:9001"   # Web Console
+    volumes:
+      - minio_data:/bitnami/minio/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    networks:
+      - lakehouse-net
+
+  # 2. PostgreSQL Analytical Serving Layer
+  postgres:
+    image: postgres:16-alpine
+    container_name: olist-postgres
+    env_file: .env
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+    networks:
+      - lakehouse-net
+
+  # 3. Apache Spark Master (Delta Lake 3.3 + S3A Enabled)
+  spark-master:
+    build:
+      context: ./docker/spark
+      dockerfile: Dockerfile
+    container_name: olist-spark-master
+    env_file: .env
+    environment:
+      - SPARK_MODE=master
+      - SPARK_RPC_AUTHENTICATION_ENABLED=no
+      - SPARK_RPC_ENCRYPTION_ENABLED=no
+      - SPARK_LOCAL_STORAGE_ENCRYPTION_ENABLED=no
+      - SPARK_SSL_ENABLED=no
+    ports:
+      - "8081:8080"   # Spark Master Web UI
+      - "7077:7077"   # Spark Master RPC
+    volumes:
+      - ./data:/workspace/data
+      - ./src:/workspace/src
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+    networks:
+      - lakehouse-net
+
+  # 4. Apache Spark Worker
+  spark-worker:
+    build:
+      context: ./docker/spark
+      dockerfile: Dockerfile
+    container_name: olist-spark-worker
+    env_file: .env
+    depends_on:
+      - spark-master
+      - minio
+    environment:
+      - SPARK_MODE=worker
+      - SPARK_MASTER_URL=spark://spark-master:7077
+      - SPARK_WORKER_MEMORY=${SPARK_WORKER_MEMORY:-2g}
+      - SPARK_WORKER_CORES=${SPARK_WORKER_CORES:-2}
+    volumes:
+      - ./data:/workspace/data
+      - ./src:/workspace/src
+    deploy:
+      resources:
+        limits:
+          memory: 2560M
+    networks:
+      - lakehouse-net
+
+  # 5. Python + PySpark Client + DuckDB + dbt Runner
+  analytics-runner:
+    build:
+      context: ./docker/runner
+      dockerfile: Dockerfile
+    container_name: olist-analytics-runner
+    env_file: .env
+    depends_on:
+      minio:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      spark-master:
+        condition: service_started
+    tty: true
+    stdin_open: true
+    volumes:
+      - ./data:/workspace/data
+      - ./src:/workspace/src
+      - ./dbt_olist:/workspace/dbt_olist
+      - ./tests:/workspace/tests
+      - duckdb_data:/workspace/duckdb_store
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
+    networks:
+      - lakehouse-net
+
+volumes:
+  minio_data:
+  postgres_data:
+  duckdb_data:
+
+networks:
+  lakehouse-net:
+    driver: bridge

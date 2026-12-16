@@ -1,0 +1,21 @@
+# Environment & Secrets
+.env
+
+# Raw & Local Data
+data/raw/*.csv
+*.duckdb
+*.duckdb.wal
+
+# dbt Artifacts
+dbt_olist/target/
+dbt_olist/dbt_packages/
+dbt_olist/logs/
+dbt_olist/.user.yml
+
+# Python & Spark
+__pycache__/
+*.py[cod]
+.pytest_cache/
+spark-warehouse/
+derby.log
+metastore_db/

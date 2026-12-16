@@ -1,0 +1,23 @@
+SELECT
+    order_id,
+    customer_id,
+    customer_unique_id,
+    order_status,
+    order_purchase_timestamp,
+    order_month,
+    order_delivered_customer_date,
+    order_estimated_delivery_date,
+    actual_delivery_days,
+    delivery_vs_estimate_days,
+    is_delivered_on_time,
+    total_items,
+    distinct_products,
+    distinct_sellers,
+    gross_merchandise_value,
+    total_freight_value,
+    total_order_item_value,
+    total_paid_value,
+    max_installments,
+    payment_methods,
+    avg_review_score
+FROM {{ ref('int_order_enriched') }}
